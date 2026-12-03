@@ -1,9 +1,9 @@
 {
     "id": "nldates-revived",
-    "name": "Natural Language Dates (Revived)",
-    "version": "0.9.92",
+    "name": "Natural Language Dates (Advanced)",
+    "version": "0.9.93",
     "minAppVersion": "1.1.0",
-    "description": "Auto-complete dates and times naturally (@today, @dans 20 min). Now with multilingual support and hybrid links.",
+    "description": "Auto-complete natural language dates, times, numbered weekdays, and calendar boundaries in multiple languages.",
     "author": "Amato21 (Original by argenos)",
     "authorUrl": "https://github.com/Amato21",
     "isDesktopOnly": false

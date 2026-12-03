@@ -50,6 +50,14 @@ To get updates ahead of the official release, use the **BRAT** plugin:
 ### Date Autosuggest
 Type `@` (default trigger) followed by a natural date.
 
+#### Calendar queries in this fork
+
+- `@3rd Thursday of next month` finds that weekday within the named period.
+- `@last Friday of Q1 2027` finds the final Friday in that quarter.
+- `@first day of next quarter` and `@last day of 2028-02` select period boundaries.
+
+Use a relative month, quarter, or year, or an explicit period such as `2027-01`, `Q1 2027`, or `2027`. These expressions insert a single daily date. If the requested occurrence is outside the period, Obsidian keeps the typed query. Localized examples include `@2e lundi du mois prochain`, `@来月の第2月曜日`, and `@다음 달 2번째 월요일`.
+
 * `@today` → `[[2024-12-30]]`
 * `@tomorrow` → `[[2024-12-31]]`
 * `@in 20 minutes` → `14:30` (smart formatting: only time when it's today!)

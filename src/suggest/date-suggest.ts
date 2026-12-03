@@ -109,6 +109,7 @@ export default class DateSuggest extends EditorSuggest<string> {
   }
 
   getSuggestions(context: EditorSuggestContext): string[] {
+    if (this.plugin.parser?.getCalendarQueryDate(context.query)) return [context.query];
     // handle no matches
     const suggestions = this.getDateSuggestions(context);
     return suggestions.length ? suggestions : [ context.query ];
@@ -606,6 +607,11 @@ export default class DateSuggest extends EditorSuggest<string> {
       return;
     }
 
+    if (!this.context) {
+      logger.error('DateSuggest: context is undefined');
+      return;
+    }
+
     const includeAlias = event.shiftKey;
     // When keeping the typed text as alias (Shift), prefer what the user
     // actually typed over the suggestion's canonical dictionary casing
@@ -684,6 +690,7 @@ export default class DateSuggest extends EditorSuggest<string> {
         makeIntoLink = false; // Déjà géré ci-dessus
       } else {
         const parsedResult = this.plugin.parseDate(suggestion);
+        if (!parsedResult.moment.isValid()) return;
 
         // --- OPTIMISATION : Omettre la date pour expressions relatives courtes aujourd'hui ---
         const isToday = parsedResult.moment.isSame(moment(), 'day');
@@ -744,11 +751,6 @@ export default class DateSuggest extends EditorSuggest<string> {
       );
     }
 
-    if (!this.context) {
-      logger.error('DateSuggest: context is undefined');
-      return;
-    }
-    
     editor.replaceRange(dateStr, this.context.start, this.context.end);
 
     // Enregistrer la sélection dans l'historique (de manière asynchrone)

@@ -90,4 +90,15 @@ describe('Autosuggest end-to-end: periodic-note formats via the real plugin clas
     const expected = `[[${moment().add(1, 'month').startOf('month').format('YYYY-MM-DD')}]]`;
     expect(inserted).toBe(expected);
   });
+
+  it('inserts the selected day inside a quarter using the daily format', () => {
+    plugin.settings.quarterFormat = 'YYYY-[Q]Q';
+    const query = '2nd Monday of Q1 2027';
+    expect(plugin.parseDate(query).formattedString).toBe('2027-01-11');
+    expect(select(query)).toBe('[[2027-01-11]]');
+  });
+
+  it('keeps the query in the editor when the weekday occurrence does not exist', () => {
+    expect(select('5th Monday of 2027-02')).toBeUndefined();
+  });
 });

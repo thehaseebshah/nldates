@@ -115,6 +115,7 @@ export default class NLDParser {
   regexOrdinalOfMonth: RegExp; // For "the 15th of next month"
   regexLastDayOfMonth: RegExp; // For "last day of month"
   regexWeekdayOfMonth: RegExp; // For "first Monday of month"
+  private calendarQueryPatterns: RegExp[] = [];
   // For suffix languages that put the quantifier/unit before the "later" marker
   // instead of an "in" prefix (e.g. Chinese "2天後" = "2 days" + "後" = "later").
   regexRelativeSuffix: RegExp | null;
@@ -278,6 +279,31 @@ export default class NLDParser {
       `^\\s*(${firstPattern}|${prefixPattern})\\s+(${weekdayPattern})\\s+(?:${ofPattern})\\s+(?:(${prefixPattern})\\s+)?(${timeUnitPattern})(?:\\s+(${prefixPattern}))?\\s*$`,
       'i'
     );
+
+    const calendarDay = `(?<subject>${weekdayPattern}|${dayPattern})`;
+    const calendarLast = this.tc.buildAlternation([
+      ...lastWords,
+      ...(this.languages.includes('ja') ? ['最後', '最後の'] : []),
+      ...(this.languages.includes('ko') ? ['마지막'] : []),
+    ]);
+    const numericOrdinal = '\\d{1,3}(?:st|nd|rd|th|ème|er|e|\\.?[ºª°]|-?[йяєе]|\\.)?';
+    const ordinals = this.languages.includes('en') ? [numericOrdinal, ORDINAL_NUMBER_PATTERN] : [numericOrdinal];
+    const calendarOrdinal = `(?<ordinal>${firstPattern}|${calendarLast}|${ordinals.join('|')})`;
+    const calendarOf = this.tc.buildAlternation([
+      ...this.tc.collectWords('of'),
+      ...(this.languages.includes('en') ? ['of the'] : []),
+      ...(this.languages.includes('ru') || this.languages.includes('uk') ? ['в', 'у'] : []),
+    ]);
+    const article = '(?:(?:the|le|la|der|die|das|el|il|l’|o|a|de|het)\\s+)?';
+    this.calendarQueryPatterns = [
+      new RegExp(`^${article}${calendarOrdinal}\\s+${calendarDay}\\s+(?:${calendarOf})\\s+(?<period>.+)$`, 'i'),
+    ];
+    if (this.languages.some(lang => ['ja', 'ko', 'zh.hant'].includes(lang))) {
+      const eastAsianOrdinal = `(?<ordinal>${firstPattern}|${calendarLast}|(?:第)?\\d{1,3}(?:個|个|回目の|番目の|번째)?)`;
+      this.calendarQueryPatterns.push(
+        new RegExp(`^(?<period>.+?)(?:\\s*(?:${ofPattern})\\s*|\\s*)${eastAsianOrdinal}\\s*${calendarDay}$`, 'i'),
+      );
+    }
 
     // Suffix-style languages (e.g. Chinese "2天後"/"2天后", Japanese "2日後") put
     // the "later" marker after the number and unit instead of using an "in"
@@ -544,6 +570,7 @@ export default class NLDParser {
       this.tryOrdinalOfMonth(cleanedText) ??
       this.tryLastDayOfMonth(cleanedText) ??
       this.tryWeekdayOfMonth(cleanedText) ??
+      this.getCalendarQueryDate(cleanedText) ??
       this.tryNextPeriodShortcut(cleanedText) ??
       this.chronoFallback(selectedText, weekStartPreference);
 
@@ -1302,6 +1329,40 @@ export default class NLDParser {
     return null;
   }
 
+  /** Resolves a day or weekday within a month, quarter, or year. */
+  getCalendarQueryDate(text: string): Date | null {
+    const cleanedText = text.trim().replace(/[!?.]+$/, '');
+    const groups = this.calendarQueryPatterns.map(pattern => pattern.exec(cleanedText))
+      .find(match => match)?.groups;
+    if (!groups) return null;
+
+    const periodText = groups.period.trim().toLowerCase();
+    const explicit = /^(\d{4})(?:-(\d{2}))?$/.exec(periodText);
+    const period: ReturnType<NLDParser['tryPeriod']> = explicit
+      ? { date: moment([Number(explicit[1]), Number(explicit[2] ?? '01') - 1, 1]), granularity: explicit[2] ? 'month' : 'year' }
+      : this.tryPeriod(periodText);
+    if (!period || period.granularity === 'day' || period.granularity === 'week') return null;
+    const unit = period.granularity;
+    const start = period.date.clone().startOf(unit);
+    const end = period.date.clone().endOf(unit).startOf('day');
+    if (!start.isValid()) return new Date(NaN);
+
+    const ordinal = groups.ordinal.toLowerCase();
+    const isFirst = this.tc.collectWords('first', { lowercase: true }).includes(ordinal);
+    const number = ordinal.match(/\d+/);
+    const occurrence = isFirst ? 1 : number ? Number(number[0]) : parseOrdinalNumberPattern(ordinal);
+    const isLast = !isFirst && !number && Number.isNaN(occurrence);
+    const subject = groups.subject.toLowerCase();
+    const isDay = this.tc.collectWords('day', { lowercase: true }).includes(subject);
+    const weekday = this.getDayOfWeekIndex(subject);
+    if (isLast) return end.subtract(isDay ? 0 : (end.day() - weekday + 7) % 7, 'day').toDate();
+    if (occurrence < 1) return new Date(NaN);
+
+    const offset = isDay ? occurrence - 1 : (weekday - start.day() + 7) % 7 + (occurrence - 1) * 7;
+    const result = start.add(offset, 'day');
+    return result.isAfter(end, 'day') ? new Date(NaN) : result.toDate();
+  }
+
   /**
    * Parses a natural language date string, additionally reporting the
    * calendar granularity the expression referred to (day/week/month/quarter/year).
@@ -1409,6 +1470,7 @@ export default class NLDParser {
    * ```
    */
   hasTimeComponent(text: string): boolean {
+    if (this.getCalendarQueryDate(text)) return false;
     return this.timeDetector.hasTimeComponent(text);
   }
 
