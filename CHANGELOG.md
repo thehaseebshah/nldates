@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-04
+
+- Renamed this fork to تاریخ (Tareekh).
+- Added stacked day, week, month, and year offsets, recurring weekday links, and dates anchored to note properties.
+- Added Roman Urdu date shortcuts, numbered weekdays, offsets, and recurring queries.
+
 ## [0.9.92] - 2026-11-19
 
 ### Fixed

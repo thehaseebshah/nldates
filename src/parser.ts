@@ -4,6 +4,7 @@ import { logger } from "./logger";
 import { TimeDetector } from "./time-detector";
 import { LRUCache } from "./lru-cache";
 import { TranslationCollector } from "./translation-collector";
+import { DatePropertyReader, ExtendedQuery, readExtendedQuery } from "./extended-queries";
 import moment from "./window-moment";
 
 import { DayOfWeek } from "./settings";
@@ -22,6 +23,7 @@ import {
 type Moment = import("moment").Moment;
 
 type TimeUnit = 'minutes' | 'hours' | 'days' | 'weeks' | 'months' | 'years';
+type RecurringQuery = Extract<ExtendedQuery, { kind: "count" | "series" }>;
 
 /**
  * Result object returned by date parsing methods.
@@ -116,6 +118,7 @@ export default class NLDParser {
   regexLastDayOfMonth: RegExp; // For "last day of month"
   regexWeekdayOfMonth: RegExp; // For "first Monday of month"
   private calendarQueryPatterns: RegExp[] = [];
+  private englishParser?: NLDParser;
   // For suffix languages that put the quantifier/unit before the "later" marker
   // instead of an "in" prefix (e.g. Chinese "2天後" = "2 days" + "後" = "later").
   regexRelativeSuffix: RegExp | null;
@@ -448,7 +451,7 @@ export default class NLDParser {
   // --- UTILITY FUNCTION: DAY NAME → NUMERIC INDEX CONVERSION ---
   // Converts day names from all languages to numeric indices (0-6)
   // Moment.js uses: 0=Sunday, 1=Monday, 2=Tuesday, 3=Wednesday, 4=Thursday, 5=Friday, 6=Saturday
-  private getDayOfWeekIndex(dayName: string): number {
+  private getDayOfWeekIndex(dayName: string, fallback = 0): number {
     const normalized = dayName.toLowerCase();
 
     // English day names/abbreviations, always available regardless of active languages
@@ -470,7 +473,83 @@ export default class NLDParser {
       }
     });
 
-    return dayMap[normalized] ?? 0; // Default to Sunday if not recognized
+    return Object.prototype.hasOwnProperty.call(dayMap, normalized) ? dayMap[normalized] : fallback;
+  }
+
+  private recurringWeekday(word: string): number {
+    const index = this.getDayOfWeekIndex(word, -1);
+    return index >= 0 ? index : this.getDayOfWeekIndex(word.replace(/s$/, ""), -1);
+  }
+
+  private extendedQuery(text: string): ExtendedQuery | null {
+    const query = readExtendedQuery(text);
+    if (query?.kind === "count" && this.recurringWeekday(query.weekday) < 0) return null;
+    return query;
+  }
+
+  isExtendedQuery(text: string): boolean {
+    return this.extendedQuery(text) !== null;
+  }
+
+  private resolveAnchor(text: string, readProperty: DatePropertyReader | undefined, depth: number): Date | null {
+    if (depth > 8) return null;
+    const anchor = text.trim().replace(/^the\s+/i, "");
+    const query = this.extendedQuery(anchor);
+    if (query) {
+      if (query.kind === "count" || query.kind === "series") return null;
+      return this.resolveExtendedDate(query, readProperty, depth);
+    }
+
+    if (/^\d{4}-\d{2}-\d{2}$/.test(anchor)) {
+      return moment(anchor, "YYYY-MM-DD", true).toDate();
+    }
+    const lower = anchor.toLowerCase();
+    return this.tryImmediateKeywords(lower)
+      ?? this.tryPastExpressions(lower, anchor)
+      ?? this.tryRelativeCalculation(anchor)
+      ?? this.tryWeekdays(anchor)
+      ?? this.getCalendarQueryDate(anchor)
+      ?? this.tryOrdinalOfMonth(anchor)
+      ?? this.tryLastDayOfMonth(anchor)
+      ?? this.tryWeekdayOfMonth(anchor)
+      ?? this.tryPeriod(anchor)?.date.toDate()
+      ?? this.getParsedDateResult(anchor, undefined, { forwardDate: true }, true);
+  }
+
+  private resolveExtendedDate(query: ExtendedQuery, readProperty?: DatePropertyReader, depth = 0): Date {
+    if (query.kind === "property") {
+      const value = readProperty?.(query.key);
+      return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+        ? moment(value, "YYYY-MM-DD", true).toDate()
+        : new Date(NaN);
+    }
+    if (query.kind === "date") {
+      // Roman Urdu phrases are translated into the same calendar grammar as
+      // English without changing the user's enabled language preferences.
+      const english = this.languages.includes("en") ? this : (this.englishParser ??= new NLDParser(["en"]));
+      return english.resolveAnchor(query.phrase, readProperty, depth + 1) ?? new Date(NaN);
+    }
+    if (query.kind === "offset") {
+      const anchor = this.resolveAnchor(query.anchor, readProperty, depth + 1);
+      if (!anchor || !Number.isSafeInteger(query.amount) || Math.abs(query.amount) > 9999) return new Date(NaN);
+      return moment(anchor).startOf("day").add(query.amount, query.unit).toDate();
+    }
+    return this.resolveRecurrence(query, readProperty)[0]?.toDate() ?? new Date(NaN);
+  }
+
+  private resolveRecurrence(query: RecurringQuery, readProperty?: DatePropertyReader): Moment[] {
+    const weekday = this.recurringWeekday(query.weekday);
+    if (weekday < 0) return [];
+    const start = query.kind === "count" ? moment().add(1, "day") : moment(this.resolveAnchor(query.start, readProperty, 0));
+    if (!start.isValid()) return [];
+
+    const first = start.startOf("day").add((weekday - start.day() + 7) % 7, "day");
+    const interval = query.kind === "series" ? query.interval : 1;
+    const count = query.kind === "count"
+      ? query.count
+      : Math.floor(moment(this.resolveAnchor(query.end, readProperty, 0)).startOf("day").diff(first, "days") / (7 * interval)) + 1;
+    if (!Number.isSafeInteger(count) || count < 1 || count > 366) return [];
+    return Array.from({ length: count }, (_, index) => first.clone().add(index * interval, "week"));
   }
 
   // --- CACHE UTILITIES ---
@@ -520,10 +599,13 @@ export default class NLDParser {
    * console.log(date); // Date object for tomorrow
    * ```
    */
-  getParsedDate(selectedText: string, weekStartPreference: DayOfWeek): Date {
+  getParsedDate(selectedText: string, weekStartPreference: DayOfWeek, readProperty?: DatePropertyReader): Date {
     // Nettoyer les caractères spéciaux en fin de chaîne (ex: "tomorrow!!!")
     const cleanedText = selectedText.trim().replace(/[!?.]+$/, '');
     const text = cleanedText.toLowerCase();
+    // Relative expressions and note properties can change between invocations.
+    const extended = this.extendedQuery(cleanedText);
+    if (extended) return this.resolveExtendedDate(extended, readProperty);
 
     // "now"/"today", "X ago", and "in X units" all resolve relative to the
     // exact current instant (not just the current day), so caching them at
@@ -1124,7 +1206,20 @@ export default class NLDParser {
    * }
    * ```
    */
-  getParsedDateRange(selectedText: string, weekStartPreference: DayOfWeek): NLDRangeResult | null {
+  getParsedDateRange(selectedText: string, weekStartPreference: DayOfWeek, readProperty?: DatePropertyReader): NLDRangeResult | null {
+    const extended = this.extendedQuery(selectedText);
+    if (extended) {
+      if (extended.kind !== "count" && extended.kind !== "series") return null;
+      const dateList = this.resolveRecurrence(extended, readProperty);
+      if (!dateList.length) return null;
+      const startMoment = dateList[0].clone();
+      const endMoment = dateList[dateList.length - 1].clone();
+      return {
+        formattedString: startMoment.format("YYYY-MM-DD") + " to " + endMoment.format("YYYY-MM-DD"),
+        startDate: startMoment.toDate(), endDate: endMoment.toDate(),
+        startMoment, endMoment, isRange: true, dateList,
+      };
+    }
     // Check "from Monday to Friday"
     const rangeMatch = selectedText.match(this.regexDateRange);
     if (rangeMatch) {
@@ -1381,13 +1476,13 @@ export default class NLDParser {
    * console.log(granularity); // "quarter"
    * ```
    */
-  getParsedPeriod(selectedText: string, weekStartPreference: DayOfWeek): NLDPeriodResult {
+  getParsedPeriod(selectedText: string, weekStartPreference: DayOfWeek, readProperty?: DatePropertyReader): NLDPeriodResult {
     const cleanedText = selectedText.trim().replace(/[!?.]+$/, '');
     const periodResult = this.tryPeriod(cleanedText);
     if (periodResult) {
       return { date: periodResult.date.toDate(), granularity: periodResult.granularity };
     }
-    return { date: this.getParsedDate(selectedText, weekStartPreference), granularity: 'day' };
+    return { date: this.getParsedDate(selectedText, weekStartPreference, readProperty), granularity: 'day' };
   }
 
   // --- UTILITY FUNCTION: WHO HAS THE BEST SCORE? ---
@@ -1395,7 +1490,7 @@ export default class NLDParser {
   // match, so callers can tell "nothing parsed" apart from "parsed to right
   // now" and fall back accordingly instead of silently accepting a bogus
   // current-date/time result.
-  getParsedDateResult(text: string, referenceDate?: Date, option?: ParsingOption): Date | null {
+  getParsedDateResult(text: string, referenceDate?: Date, option?: ParsingOption, requireFullDate = false): Date | null {
     if (!this.chronos || this.chronos.length === 0) return null;
     let bestResult: ParsedResult | null = null;
     let bestScore = 0;
@@ -1411,6 +1506,7 @@ export default class NLDParser {
         // chrono happened to list first, which silently discarded "in 3
         // minutes" and returned the current time unmodified.
         for (const match of results || []) {
+          if (requireFullDate && (match.text !== text || match.end || !match.start.isCertain("day"))) continue;
           if (match.text.length > bestScore) {
             bestScore = match.text.length;
             bestResult = match;
@@ -1470,7 +1566,7 @@ export default class NLDParser {
    * ```
    */
   hasTimeComponent(text: string): boolean {
-    if (this.getCalendarQueryDate(text)) return false;
+    if (this.isExtendedQuery(text) || this.getCalendarQueryDate(text)) return false;
     return this.timeDetector.hasTimeComponent(text);
   }
 

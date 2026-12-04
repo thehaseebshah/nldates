@@ -109,7 +109,9 @@ export default class DateSuggest extends EditorSuggest<string> {
   }
 
   getSuggestions(context: EditorSuggestContext): string[] {
-    if (this.plugin.parser?.getCalendarQueryDate(context.query)) return [context.query];
+    if (this.plugin.parser?.isExtendedQuery(context.query) || this.plugin.parser?.getCalendarQueryDate(context.query)) {
+      return [context.query];
+    }
     // handle no matches
     const suggestions = this.getDateSuggestions(context);
     return suggestions.length ? suggestions : [ context.query ];
@@ -551,7 +553,8 @@ export default class DateSuggest extends EditorSuggest<string> {
       // list. Mirrors the same guard in commands.ts's getParseCommand(); this
       // preview path has its own copy of the range-vs-period check and was
       // missing it (reported in #59).
-      const dateRange = this.plugin.parseDateRange(suggestion);
+      const file = this.context?.file;
+      const dateRange = file ? this.plugin.parseDateRange(suggestion, file) : this.plugin.parseDateRange(suggestion);
       if (dateRange && !(dateRange.granularity === "week" && this.plugin.settings.weekFormat)) {
         if (dateRange.dateList && dateRange.dateList.length > 0) {
           return dateRange.dateList.map(m => m.format(this.plugin.settings.format)).join(', ');
@@ -571,7 +574,7 @@ export default class DateSuggest extends EditorSuggest<string> {
         }
       }
 
-      const parsedResult = this.plugin.parseDate(suggestion);
+      const parsedResult = file ? this.plugin.parseDate(suggestion, file) : this.plugin.parseDate(suggestion);
       if (!parsedResult.moment.isValid()) {
         return null;
       }
@@ -652,7 +655,8 @@ export default class DateSuggest extends EditorSuggest<string> {
       // Vérifier d'abord si c'est une plage de dates. Same weekFormat guard
       // as resolvePreviewText() above and commands.ts's getParseCommand() --
       // see the comment there (#59).
-      const dateRange = this.plugin.parseDateRange(suggestion);
+      const file = this.context.file;
+      const dateRange = file ? this.plugin.parseDateRange(suggestion, file) : this.plugin.parseDateRange(suggestion);
 
       if (dateRange && !(dateRange.granularity === "week" && this.plugin.settings.weekFormat)) {
         // C'est une plage de dates
@@ -689,7 +693,7 @@ export default class DateSuggest extends EditorSuggest<string> {
         }
         makeIntoLink = false; // Déjà géré ci-dessus
       } else {
-        const parsedResult = this.plugin.parseDate(suggestion);
+        const parsedResult = file ? this.plugin.parseDate(suggestion, file) : this.plugin.parseDate(suggestion);
         if (!parsedResult.moment.isValid()) return;
 
         // --- OPTIMISATION : Omettre la date pour expressions relatives courtes aujourd'hui ---

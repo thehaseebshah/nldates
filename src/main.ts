@@ -1,4 +1,4 @@
-import { Notice, ObsidianProtocolData, Plugin } from "obsidian";
+import { Notice, ObsidianProtocolData, Plugin, TFile } from "obsidian";
 
 import { tUI, detectUILanguage } from "./lang/ui/helper";
 import DatePickerModal from "./modals/date-picker";
@@ -314,7 +314,7 @@ export default class NaturalLanguageDates extends Plugin {
    * console.log(result2.formattedString); // "Monday, January 6th"
    * ```
    */
-  parse(dateString: string, format: string): NLDResult {
+  parse(dateString: string, format: string, file?: TFile): NLDResult {
     if (!this.parser) {
       // Parser not yet initialized, initialize it now
       this.resetParser();
@@ -341,7 +341,7 @@ export default class NaturalLanguageDates extends Plugin {
       };
     }
 
-    const date = this.parser.getParsedDate(sanitizedInput, this.settings.weekStart);
+    const date = this.parser.getParsedDate(sanitizedInput, this.settings.weekStart, key => this.readDateProperty(key, file));
     const formattedString = DateFormatter.format(date, format);
     if (formattedString === "Invalid date") {
       logger.debug("Input date can't be parsed by nldates", { dateString: sanitizedInput });
@@ -373,7 +373,7 @@ export default class NaturalLanguageDates extends Plugin {
    * console.log(result2.formattedString); // "2025-01-06 15:00"
    * ```
    */
-  parseDate(dateString: string): NLDResult {
+  parseDate(dateString: string, file?: TFile): NLDResult {
     // Valider et sanitizer l'entrée utilisateur
     const sanitizedInput = validateUriParam(dateString, 200);
     if (!sanitizedInput) {
@@ -395,7 +395,7 @@ export default class NaturalLanguageDates extends Plugin {
     // that granularity, use it in place of the daily format -- skip the
     // "Ask the parser if time is detected" dance entirely below, since a
     // period reference has no time-of-day to carry.
-    const { date: periodDate, granularity } = this.parser.getParsedPeriod(sanitizedInput, this.settings.weekStart);
+    const { date: periodDate, granularity } = this.parser.getParsedPeriod(sanitizedInput, this.settings.weekStart, key => this.readDateProperty(key, file));
     const granularityFormat = this.getPeriodicFormat(granularity);
     if (granularityFormat) {
       const granularityFormatValidation = validateMomentFormat(granularityFormat);
@@ -441,8 +441,16 @@ export default class NaturalLanguageDates extends Plugin {
       }
     }
 
-    const result = this.parse(sanitizedInput, formatToUse);
+    const result = this.parse(sanitizedInput, formatToUse, file);
     return result;
+  }
+
+  private readDateProperty(key: string, file?: TFile): unknown {
+    const note = file ?? this.app.workspace.getActiveFile();
+    const properties = note ? this.app.metadataCache.getFileCache(note)?.frontmatter : undefined;
+    if (!properties) return undefined;
+    const property = Object.keys(properties).find(name => name.toLowerCase() === key);
+    return property === undefined ? undefined : properties[property];
   }
 
   /**
@@ -486,7 +494,7 @@ export default class NaturalLanguageDates extends Plugin {
    * }
    * ```
    */
-  parseDateRange(dateString: string): import("./parser").NLDRangeResult | null {
+  parseDateRange(dateString: string, file?: TFile): import("./parser").NLDRangeResult | null {
     if (!this.parser) {
       this.resetParser();
     }
@@ -498,7 +506,7 @@ export default class NaturalLanguageDates extends Plugin {
       return null;
     }
 
-    return this.parser.getParsedDateRange(sanitizedInput, this.settings.weekStart);
+    return this.parser.getParsedDateRange(sanitizedInput, this.settings.weekStart, key => this.readDateProperty(key, file));
   }
 
   /**

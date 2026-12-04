@@ -1,13 +1,12 @@
-# Natural Language Dates (Revived) 🌍
+# تاریخ (Tareekh)
 
-This is a **revived and improved version** of the popular "Natural Language Dates" plugin for Obsidian.
-It brings the plugin back to life with a modern engine, true multilingual support, and smarter time handling.
+Tareekh is an Obsidian plugin for turning natural-language queries into dates, times, and daily-note links. It builds on [Natural Language Dates (Revived)](https://github.com/Amato21/nldates-revived).
 
 ---
 
 ## Supported Languages
 
-Enable any combination in **Settings → Natural Language Dates → Language settings**. All examples in this README use English, but every feature below works the same way in each of these:
+Enable any combination in **Settings → Tareekh → Language settings**. Roman Urdu queries work with any language setting. The stacked and recurring query examples below use English or Roman Urdu operators, and English operators also work with dates and weekdays recognized by your enabled languages.
 
 | Language | Status |
 |---|---|
@@ -23,6 +22,7 @@ Enable any combination in **Settings → Natural Language Dates → Language set
 | Japanese | Full support |
 | Korean | Partially supported |
 | Dutch | Under development |
+| Roman Urdu | Date shortcuts, ordinal weekdays, offsets, recurring dates, and note properties |
 
 You can enable several languages at once — the autosuggest and parser understand all of them simultaneously.
 
@@ -32,16 +32,7 @@ Korean support (`오늘`, `내일`, `다음 주 월요일`, `3일 후`...) reuse
 
 ## How to Install
 
-### Via Obsidian Community Plugins (Recommended)
-1.  Open **Settings → Community plugins** in Obsidian.
-2.  Click **Browse** and search for "Natural Language Dates (Revived)".
-3.  Install and enable it.
-
-### Via BRAT (for the latest beta builds)
-To get updates ahead of the official release, use the **BRAT** plugin:
-1.  Install **BRAT** from the Community Plugins store.
-2.  Add a Beta Plugin with this URL: `https://github.com/Amato21/nldates-revived`
-3.  Enjoy!
+Copy the checked-in `main.js`, `manifest.json`, and `styles.css` into `.obsidian/plugins/nldates-revived` in your vault. Then restart Obsidian and enable **تاریخ (Tareekh)** under Community plugins. An existing install can reuse its settings and query history.
 
 ---
 
@@ -57,6 +48,20 @@ Type `@` (default trigger) followed by a natural date.
 - `@first day of next quarter` and `@last day of 2028-02` select period boundaries.
 
 Use a relative month, quarter, or year, or an explicit period such as `2027-01`, `Q1 2027`, or `2027`. These expressions insert a single daily date. If the requested occurrence is outside the period, Obsidian keeps the typed query. Localized examples include `@2e lundi du mois prochain`, `@来月の第2月曜日`, and `@다음 달 2번째 월요일`.
+
+| Query | Result |
+|---|---|
+| `@2 weeks after the last Friday of Q1 2027` | April 9, 2027 |
+| `@next 4 Mondays` | Four Mondays after today |
+| `@every other Friday from 2027-01-08 to 2027-01-31` | January 8 and 22, 2027 |
+| `@7 days before the due date in this note` | Seven days before the current note's `due` property |
+| `@aglay mahine ka teesra jumma` | Third Friday of next month |
+| `@aglay mahine ke aakhri jumme ke 2 haftay baad` | Two weeks after the last Friday of next month |
+| `@aglay 4 jummay` | Four Fridays after today |
+| `@2027-01-08 se 2027-01-31 tak har doosra jumma` | January 8 and 22, 2027 |
+| `@due tareekh se 7 din pehle` | Seven days before `due` |
+
+Use `@7 days before property deadline` to name another property. The property must be a date in `YYYY-MM-DD` format. Set the property before typing the query. Recurring date lists include matching dates at either boundary, follow the selected weekday, and are limited to 366 results. Roman Urdu accepts `aaj` for today, `kal` for tomorrow and `guzra kal` for yesterday.
 
 * `@today` → `[[2024-12-30]]`
 * `@tomorrow` → `[[2024-12-31]]`

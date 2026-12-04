@@ -1,9 +1,9 @@
 {
     "id": "nldates-revived",
-    "name": "Natural Language Dates (Advanced)",
-    "version": "0.9.93",
+    "name": "تاریخ (Tareekh)",
+    "version": "0.10.0",
     "minAppVersion": "1.1.0",
-    "description": "Auto-complete natural language dates, times, numbered weekdays, and calendar boundaries in multiple languages.",
+    "description": "Insert dates and recurring links using natural language, including Roman Urdu and note properties.",
     "author": "Amato21 (Original by argenos)",
     "authorUrl": "https://github.com/Amato21",
     "isDesktopOnly": false

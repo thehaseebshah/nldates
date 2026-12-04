@@ -23,6 +23,7 @@ describe('Autosuggest end-to-end: periodic-note formats via the real plugin clas
   let mockApp: any;
   let mockEditor: any;
   let suggest: DateSuggest;
+  const note = { path: 'Project.md' };
 
   beforeEach(() => {
     const contexts = [globalThis, global, typeof window !== 'undefined' ? window : null].filter(Boolean);
@@ -42,6 +43,12 @@ describe('Autosuggest end-to-end: periodic-note formats via the real plugin clas
     mockApp = {
       workspace: {
         getActiveViewOfType: () => ({ editor: mockEditor }),
+        getActiveFile: () => ({ path: 'Other.md' }),
+      },
+      metadataCache: {
+        getFileCache: (file: { path: string }) => ({
+          frontmatter: { Due: file.path === note.path ? '2027-01-20' : '2027-02-20' },
+        }),
       },
       vault: {
         getConfig: () => false, // useMarkdownLinks=false -> [[wikilinks]]
@@ -49,6 +56,7 @@ describe('Autosuggest end-to-end: periodic-note formats via the real plugin clas
     };
 
     plugin = Object.create(NaturalLanguageDates.prototype);
+    plugin.app = mockApp;
     (plugin as any).settings = { ...DEFAULT_SETTINGS, languages: ['en'] };
     (plugin as any).parser = new NLDParser(['en']);
 
@@ -57,6 +65,7 @@ describe('Autosuggest end-to-end: periodic-note formats via the real plugin clas
 
   function select(suggestion: string) {
     (suggest as any).context = {
+      file: note,
       editor: mockEditor,
       start: { line: 0, ch: 0 },
       end: { line: 0, ch: suggestion.length + 1 },
@@ -100,5 +109,18 @@ describe('Autosuggest end-to-end: periodic-note formats via the real plugin clas
 
   it('keeps the query in the editor when the weekday occurrence does not exist', () => {
     expect(select('5th Monday of 2027-02')).toBeUndefined();
+  });
+
+  it('expands a Roman Urdu recurrence into daily-note links', () => {
+    expect(select('2027-01-08 se 2027-01-31 tak har doosra jumma')).toBe('[[2027-01-08]], [[2027-01-22]]');
+  });
+
+  it('uses the note being edited to resolve a property', () => {
+    expect(select('due tareekh se 7 din pehle')).toBe('[[2027-01-13]]');
+    expect(plugin.parseDate('7 days before the due date in this note').formattedString).toBe('2027-02-13');
+  });
+
+  it('leaves an unresolved note-property query in the editor', () => {
+    expect(select('7 days before property missing')).toBeUndefined();
   });
 });
