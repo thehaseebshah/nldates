@@ -3,10 +3,18 @@
   "version": "0.10.1",
   "description": "Plugin to parse natural language dates in Obsidian",
   "main": "main.js",
+  "exports": {
+    ".": "./main.js",
+    "./editor": {
+      "types": "./editor.d.cts",
+      "default": "./editor.cjs"
+    }
+  },
   "scripts": {
     "lint": "eslint . --ext .ts",
     "dev": "rollup --config rollup.config.js -w",
     "build": "rollup --config rollup.config.js",
+    "build:editor": "rollup --config rollup.config.js --environment ROZGO_EDITOR",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:ui": "vitest --ui",

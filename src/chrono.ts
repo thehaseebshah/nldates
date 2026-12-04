@@ -16,8 +16,8 @@ function getOrdinalDateParser() {
   return ({
     // Guarded on both sides so this never matches a piece of a longer
     // all-numeric date like German "9.10.2026" (day.month.year):
-    //  - (?<!\d): not directly preceded by a digit -- excludes e.g. "26"/"6"
-    //    matching as a bare ordinal inside the trailing "2026".
+    //  - The extractor rejects a directly preceding digit, which excludes
+    //    a bare ordinal inside a year even on platforms without lookbehind.
     //  - (?![/.\-]?\d): not followed by an optional separator then a digit --
     //    excludes "9" (even backtracked to not swallow its own trailing ".")
     //    or "10" matching when more digits of the same date follow.
@@ -30,8 +30,10 @@ function getOrdinalDateParser() {
     // the string. A standalone ordinal ("15th", "9. Oktober") is never
     // directly adjacent to another digit, so this doesn't affect the
     // bare-ordinal-day case this parser exists for.
-    pattern: () => new RegExp(`(?<!\\d)${ORDINAL_NUMBER_PATTERN}(?![/.\\-]?\\d)`),
+    pattern: () => new RegExp(`${ORDINAL_NUMBER_PATTERN}(?![/.\\-]?\\d)`),
     extract: (context: ParsingContext, match: RegExpMatchArray) => {
+      const previous = context.text.charAt((match.index ?? 0) - 1);
+      if (/\d/.test(previous)) return null;
       return {
         day: parseOrdinalNumberPattern(match[0]),
         // moment(...).month() is 0-indexed (Jan=0), but chrono-node's

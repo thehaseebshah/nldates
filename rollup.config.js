@@ -2,9 +2,11 @@ import typescript from "@rollup/plugin-typescript";
 import { nodeResolve } from "@rollup/plugin-node-resolve";
 import commonjs from "@rollup/plugin-commonjs";
 
+const editor = process.env.ROZGO_EDITOR === "true";
+
 export default {
-  input: "src/main.ts",
-  output: {
+  input: editor ? "src/editor.ts" : "src/main.ts",
+  output: editor ? { file: "editor.cjs", format: "cjs", exports: "named" } : {
     dir: ".",
     sourcemap: "inline",
     format: "cjs",

@@ -491,6 +491,12 @@ export default class NLDParser {
     return this.extendedQuery(text) !== null;
   }
 
+  /** Date-only entry point for hosts that must leave unrecognised input alone. */
+  getRecognizedDate(text: string, readProperty?: DatePropertyReader): Date | null {
+    const date = this.resolveAnchor(text.trim().replace(/[!?.]+$/, ''), readProperty, 0);
+    return date && Number.isFinite(date.getTime()) ? date : null;
+  }
+
   private resolveAnchor(text: string, readProperty: DatePropertyReader | undefined, depth: number): Date | null {
     if (depth > 8) return null;
     const anchor = text.trim().replace(/^the\s+/i, "");
