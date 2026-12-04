@@ -1,12 +1,12 @@
-# تاریخ (Tareekh)
+# روزگو (Rozgo)
 
-Tareekh is an Obsidian plugin for turning natural-language queries into dates, times, and daily-note links. It builds on [Natural Language Dates (Revived)](https://github.com/Amato21/nldates-revived).
+Rozgo is an Obsidian plugin for turning natural-language queries into dates, times, and daily-note links. It builds on [Natural Language Dates (Revived)](https://github.com/Amato21/nldates-revived).
 
 ---
 
 ## Supported Languages
 
-Enable any combination in **Settings → Tareekh → Language settings**. Roman Urdu queries work with any language setting. The stacked and recurring query examples below use English or Roman Urdu operators, and English operators also work with dates and weekdays recognized by your enabled languages.
+Enable any combination in **Settings → Rozgo → Language settings**. Roman Urdu queries work with any language setting. The stacked and recurring query examples below use English or Roman Urdu operators, and English operators also work with dates and weekdays recognized by your enabled languages.
 
 | Language | Status |
 |---|---|
@@ -32,7 +32,7 @@ Korean support (`오늘`, `내일`, `다음 주 월요일`, `3일 후`...) reuse
 
 ## How to Install
 
-Copy the checked-in `main.js`, `manifest.json`, and `styles.css` into `.obsidian/plugins/nldates-revived` in your vault. Then restart Obsidian and enable **تاریخ (Tareekh)** under Community plugins. An existing install can reuse its settings and query history.
+Copy the checked-in `main.js`, `manifest.json`, and `styles.css` into `.obsidian/plugins/nldates-revived` in your vault. Then restart Obsidian and enable **روزگو (Rozgo)** under Community plugins. An existing install can reuse its settings and query history.
 
 ---
 

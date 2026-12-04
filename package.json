@@ -1,6 +1,6 @@
 {
-  "name": "tareekh-obsidian",
-  "version": "0.10.0",
+  "name": "rozgo-obsidian",
+  "version": "0.10.1",
   "description": "Plugin to parse natural language dates in Obsidian",
   "main": "main.js",
   "scripts": {

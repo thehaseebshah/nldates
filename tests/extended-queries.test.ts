@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import moment from 'moment';
 import NLDParser from '../src/parser';
 
-describe('Tareekh date queries', () => {
+describe('Rozgo date queries', () => {
   const dateFormat = 'YYYY-MM-DD';
   let parser: NLDParser;
 
